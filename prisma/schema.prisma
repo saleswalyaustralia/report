@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id              String             @id @default(cuid())
+  name            String
+  email           String             @unique
+  password        String
+  role            String             // "ADMIN" | "EMPLOYEE" | "CLIENT"
+  department      String?            // "WEB_DEV" | "SEO" | "PAID_ADS" | "SOCIAL_MEDIA"
+  avatarUrl       String?            // Employee profile image (Employee + Admin only)
+  jobTitle        String?            // e.g. "Senior Web Developer"
+  isApproved      Boolean            @default(false)
+  clientId        String?
+  client          Client?            @relation("ClientUsers", fields: [clientId], references: [id])
+  assignedClients ClientAssignment[]
+  submittedParts  ReportSection[]
+  createdAt       DateTime           @default(now())
+}
+
+model Client {
+  id             String             @id @default(cuid())
+  name           String
+  website        String?
+  activeServices String             // "WEB_DEV,SEO,PAID_ADS,SOCIAL_MEDIA"
+  users          User[]             @relation("ClientUsers")
+  assignments    ClientAssignment[]
+  reports        WeeklyReport[]
+  createdAt      DateTime           @default(now())
+}
+
+model ClientAssignment {
+  id         String @id @default(cuid())
+  userId     String
+  clientId   String
+  department String
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client     Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clientId, department])
+}
+
+model WeeklyReport {
+  id           String          @id @default(cuid())
+  clientId     String
+  weekNumber   Int
+  weekLabel    String
+  status       String          @default("DRAFT")
+  adminSummary String?
+  sections     ReportSection[]
+  client       Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  publishedAt  DateTime?
+  createdAt    DateTime        @default(now())
+
+  @@unique([clientId, weekNumber])
+}
+
+model ReportSection {
+  id           String       @id @default(cuid())
+  reportId     String
+  department   String
+  status       String       @default("DRAFT")
+  metricsJson  String
+  workDone     String
+  nextWeekPlan String?
+  proofLinks   String?
+  adminNote    String?
+  employeeId   String
+  employee     User         @relation(fields: [employeeId], references: [id])
+  report       WeeklyReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  updatedAt    DateTime     @updatedAt
+
+  @@unique([reportId, department])
+}
